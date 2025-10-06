@@ -1,3 +1,29 @@
 {
-  "extends": "next/core-web-vitals"
+  "$schema": "https://json.schemastore.org/eslintrc.json",
+  "root": true,
+  "extends": [
+    "next/core-web-vitals",
+    "plugin:testing-library/react",
+    "plugin:jest-dom/recommended",
+    "prettier"
+  ],
+  "plugins": ["testing-library", "jest-dom", "vitest"],
+  "overrides": [
+    {
+      "files": ["tests/e2e/**/*.ts"],
+      "env": {
+        "browser": true
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx}", "**/__tests__/**/*.{ts,tsx}", "tests/unit/**/*.{ts,tsx}"],
+      "extends": ["plugin:vitest/recommended"],
+      "env": {
+        "browser": true
+      }
+    }
+  ],
+  "rules": {
+    "@next/next/no-html-link-for-pages": "off"
+  }
 }

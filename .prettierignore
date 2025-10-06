@@ -1,0 +1,8 @@
+.next
+node_modules
+coverage
+playwright-report
+public/build
+public/icons
+public/manifest.webmanifest
+*.log

@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MemberRole {
+  owner
+  member
+}
+
+enum ShiftSource {
+  manual
+  csv
+  template
+}
+
+enum NotificationType {
+  weeklyReminder
+  freeSlotAlert
+}
+
+model User {
+  id          String                   @id @default(cuid())
+  email       String                   @unique
+  name        String?
+  avatarUrl   String?                  @map("avatar_url")
+  timezone    String                   @default("Pacific/Auckland")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+  memberships HouseholdMember[]
+  shifts      Shift[]
+  templates   Template[]
+  preferences NotificationPreference[]
+  created     Household[]              @relation("HouseholdCreator")
+
+  @@map("users")
+}
+
+model Household {
+  id            String                @id @default(cuid())
+  name          String
+  inviteCode    String                @unique @map("invite_code")
+  timezone      String                @default("Pacific/Auckland")
+  createdById   String                @map("created_by_id")
+  createdBy     User                  @relation("HouseholdCreator", fields: [createdById], references: [id])
+  members       HouseholdMember[]
+  shifts        Shift[]
+  availability  AvailabilityCache[]
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+
+  @@map("households")
+  @@index([createdById])
+}
+
+model HouseholdMember {
+  id          String      @id @default(cuid())
+  householdId String      @map("household_id")
+  userId      String      @map("user_id")
+  household   Household   @relation(fields: [householdId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+  role        MemberRole  @default(member)
+  colorHex    String      @map("color_hex")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@unique([householdId, userId])
+  @@index([userId])
+  @@map("household_members")
+}
+
+model Shift {
+  id             String      @id @default(cuid())
+  household      Household   @relation(fields: [householdId], references: [id])
+  householdId    String      @map("household_id")
+  user           User        @relation(fields: [userId], references: [id])
+  userId         String      @map("user_id")
+  title          String
+  start          DateTime    @db.Timestamptz(6)
+  end            DateTime    @db.Timestamptz(6)
+  localTz        String      @map("local_tz")
+  notes          String?
+  tag            String
+  location       String?
+  isAllDay       Boolean     @default(false) @map("is_all_day")
+  recurrenceRule String?     @map("recurrence_rule")
+  source         ShiftSource @default(manual)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  @@index([householdId, start])
+  @@index([userId, start])
+  @@map("shifts")
+}
+
+model Template {
+  id               String   @id @default(cuid())
+  user             User     @relation(fields: [userId], references: [id])
+  userId           String   @map("user_id")
+  title            String
+  defaultStartTime String   @map("default_start_time")
+  defaultEndTime   String   @map("default_end_time")
+  defaultTag       String?  @map("default_tag")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, title])
+  @@map("templates")
+}
+
+model AvailabilityCache {
+  id           String    @id @default(cuid())
+  household    Household @relation(fields: [householdId], references: [id])
+  householdId  String    @map("household_id")
+  weekStartUtc DateTime  @map("week_start_utc") @db.Timestamptz(6)
+  freeBlocks   Json      @map("free_blocks")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@unique([householdId, weekStartUtc])
+  @@map("availability_cache")
+}
+
+model NotificationPreference {
+  id              String            @id @default(cuid())
+  user            User              @relation(fields: [userId], references: [id])
+  userId          String            @map("user_id")
+  type            NotificationType
+  enabled         Boolean           @default(true)
+  schedule        String
+  quietHoursStart String?           @map("quiet_hours_start")
+  quietHoursEnd   String?           @map("quiet_hours_end")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
+}
